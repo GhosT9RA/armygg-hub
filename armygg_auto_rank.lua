@@ -106,9 +106,10 @@ if not Network then
     return
 end
 
+local LibraryFolder = RS:WaitForChild("Library", 10)
 local Library
-pcall(function() Library = require(RS:WaitForChild("Library", 10)) end)
-local Client = Library and Library:FindFirstChild("Client")
+pcall(function() Library = require(LibraryFolder) end)
+local Client = LibraryFolder and LibraryFolder:FindFirstChild("Client")
 local function req(name)
     if not Client then return nil end
     local m = Client:FindFirstChild(name)
@@ -232,7 +233,7 @@ end
 local function getStarsNeeded(rank)
     local out = nil
     pcall(function()
-        local Ranks = Library and Library:FindFirstChild("Directory") and Library.Directory:FindFirstChild("Ranks")
+        local Ranks = LibraryFolder and LibraryFolder:FindFirstChild("Directory") and LibraryFolder.Directory:FindFirstChild("Ranks")
         if Ranks then
             local ok, dir = pcall(require, Ranks)
             if ok and type(dir) == "table" then
@@ -1765,7 +1766,7 @@ local function discoverUpgrades()
             end
         end
     end
-    pcall(function() scanContainer(Library, 0) end)
+    pcall(function() scanContainer(LibraryFolder, 0) end)
     pcall(function() scanContainer(RS:FindFirstChild("__DIRECTORY"), 0) end)
     table.sort(out, function(a, b) return a.cost < b.cost end)
     return out
