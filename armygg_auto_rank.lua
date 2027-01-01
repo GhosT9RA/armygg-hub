@@ -3,7 +3,7 @@
 --  Made By armygg
 --
 --  Loader (paste this one line into your executor):
---    loadstring(game:HttpGet("https://raw.githubusercontent.com/Ghost9RA/armygg-hub/main/armygg_auto_rank.lua"))()
+--    loadstring(game:HttpGet("https://raw.githubusercontent.com/Ghost9RA/armygg-hub/refs/heads/main/armygg_auto_rank.lua"))()
 --
 --  Optional: set getgenv().Config BEFORE the loader to override
 --  any field of the config below.
@@ -22,34 +22,25 @@ local function defaultConfig()
         FPSCap = 60, -- FPScap
         CPUSaver = true,
         Enchants = { "Criticals", "Tap Power", "Tap Power", "Criticals", "Treasure Hunter", "Lucky Eggs" },
-        AutoOpen = { "Charm Stone", "Large Gift Bag", "Gift Bag", "Potion Bundle", "Enchant Bundle", "Toy Bundle", "Fruit Bundle", "Flag Bundle", "Large Enchant Bundle", "Large Potion Bundle", "Mini Chest" }, -- // Opening Gifts
-        Lootbox = {}, -- // Opening Lootbox
-        Potions = {"Diamonds", "Damage", "Treasure Hunter", "Lucky", "Walkspeed", "Coins", "The Cocktail"}, -- // Using Best Tier of Potion
-        ConsumeFlag = {"Hasty Flag","Fortune Flag"},
+        AutoOpen = { "Charm Stone", "Large Gift Bag", "Gift Bag", "Potion Bundle", "Enchant Bundle", "Toy Bundle", "Fruit Bundle", "Flag Bundle", "Large Enchant Bundle", "Large Potion Bundle", "Mini Chest" },
+        Lootbox = {},
+        Potions = {"Diamonds", "Damage", "Treasure Hunter", "Lucky", "Walkspeed", "Coins", "The Cocktail"},
+        ConsumeFlag = {"Hasty Flag", "Fortune Flag"},
         UseSprinkler = true,
         UltraMasteryPot = "Pets",
         AutoRank = {Enable = true, FastRank = 9},
         AutoUsePartyBox = false,
         BuyUpgrades = {Enabled = true, MaxCosts = 1000000},
-        TimeTrials = {
-            Enable = false, -- true/ false
-            OpenChests = {1,2,3},
-        },
-        AutoMail = {
-            Enable = false, -- true/false
-            User = {""}, -- Your User for mail
-            Items = {
-              -- ["Name"] = { Class = "Classitem", Amount = Number },
-            }
-        },
+        TimeTrials = {Enable = false, OpenChests = {1, 2, 3}},
+        AutoMail = {Enable = false, User = {""}, Items = {}},
         Webhook = {
-            Enable = true, -- true/false
+            Enable = true,
             HugeWebhookURL = "",
             TitanicWebhookURL = "",
             GargantuanWebhookURL = "",
             RankWebhookURL = "",
             TimeTrialWebhookURL = "",
-            DiscordID  = "" -- Discord ID
+            DiscordID = ""
         }
     }
 end
@@ -81,52 +72,57 @@ local function fillDefaults(dst, src)
     return dst
 end
 
+local RANK_QUEST_DEFAULT = { Legendary = true, Hatch = true, Potion = true, Area = true, UpPotion = true, UpEnchant = true, Gold = true, Rainbow = true, Flag = true, Fruit = true, Comet = true, Jar = true, Pinata = true, Lucky = true }
+
 fillDefaults(Config, DEFAULTS)
 if type(Config.RankQuests) ~= "table" then
-    Config.RankQuests = { Legendary = true, Hatch = true, Potion = true, Area = true, UpPotion = true, UpEnchant = true, Gold = true, Rainbow = true, Flag = true, Fruit = true, Comet = true, Jar = true, Pinata = true, Lucky = true }
-else
-    fillDefaults(Config.RankQuests, { Legendary = true, Hatch = true, Potion = true, Area = true, UpPotion = true, UpEnchant = true, Gold = true, Rainbow = true, Flag = true, Fruit = true, Comet = true, Jar = true, Pinata = true, Lucky = true })
+    Config.RankQuests = {}
 end
+fillDefaults(Config.RankQuests, RANK_QUEST_DEFAULT)
 getgenv().Config = Config
 
--- ================= SERVICES / MODULES =================
+-- ================= SERVICES / MODULES (akuma-proven load order) =================
 local Players = game:GetService("Players")
 local player = Players.LocalPlayer
-local RS = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
-local UIS = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 local VirtualUser = game:GetService("VirtualUser")
 local vim = game:GetService("VirtualInputManager")
 
-local Network = RS:WaitForChild("Network", 20)
+local Network = ReplicatedStorage:WaitForChild("Network", 20)
 if not Network then
-    warn("[ArmyGG AutoRank] Network not found - join Pet Simulator 99 first.")
+    warn("[armygg] Network not found - join Pet Simulator 99 first.")
     return
 end
 
-local LibraryFolder = RS:WaitForChild("Library", 10)
-local Library
-pcall(function() Library = require(LibraryFolder) end)
-local Client = LibraryFolder and LibraryFolder:FindFirstChild("Client")
+local SaveModule
+pcall(function() SaveModule = require(ReplicatedStorage:WaitForChild("Library"):WaitForChild("Client"):WaitForChild("Save")) end)
+
+local LibraryFolder = ReplicatedStorage:FindFirstChild("Library")
+local Library, RankCmds, PlayerPet
+pcall(function() Library = require(ReplicatedStorage:WaitForChild("Library")) end)
+pcall(function() RankCmds = require(ReplicatedStorage:WaitForChild("Library"):WaitForChild("Client"):WaitForChild("RankCmds")) end)
+pcall(function() PlayerPet = require(ReplicatedStorage:WaitForChild("Library"):WaitForChild("Client"):WaitForChild("PlayerPet")) end)
+
+local ClientFolder = nil
+pcall(function() ClientFolder = ReplicatedStorage:WaitForChild("Library", 10):WaitForChild("Client", 10) end)
 local function req(name)
-    if not Client then return nil end
-    local m = Client:FindFirstChild(name)
+    if not ClientFolder then return nil end
+    local m = ClientFolder:FindFirstChild(name)
     if not m then return nil end
     local ok, r = pcall(require, m)
     if ok then return r end
     return nil
 end
-local SaveModule = req("Save")
-local RankCmds = req("RankCmds")
-local PlayerPet = req("PlayerPet")
 local CurrencyCmds = req("CurrencyCmds")
 local RebirthCmds = req("RebirthCmds")
 local RngEggCmds = req("RngEggCmds")
 local MapCmds = req("MapCmds")
 local PotionCmds = req("PotionCmds")
-local EnchantCmds = req("EnchantCmds")
+local EventUpgradeCmds = req("EventUpgradeCmds") or req("UpgradeCmds")
 
 local function remote(name) return Network:FindFirstChild(name) end
 
@@ -136,6 +132,14 @@ local function getSave()
     local ok, d = pcall(SaveModule.Get)
     if ok and type(d) == "table" then return d end
     return nil
+end
+
+local function dbg(where, err)
+    local g = getgenv()
+    g.ArmyGG_Dbg = g.ArmyGG_Dbg or {}
+    if g.ArmyGG_Dbg[where] then return end
+    g.ArmyGG_Dbg[where] = true
+    warn("[armygg] " .. tostring(where) .. ": " .. tostring(err))
 end
 
 local function fmt(n)
@@ -156,11 +160,6 @@ end
 local function fmtTime(sec)
     sec = math.max(0, math.floor(sec or 0))
     return string.format("%02d:%02d:%02d", math.floor(sec / 3600), math.floor((sec % 3600) / 60), sec % 60)
-end
-
-local function safeCall(fn, ...)
-    local ok, err = pcall(fn, ...)
-    return ok, err
 end
 
 -- works for both RemoteEvent and RemoteFunction
@@ -195,35 +194,27 @@ local function readSaveNum(keys)
 end
 
 local function getCoins()
-    if CurrencyCmds then
-        local ok, v = pcall(CurrencyCmds.Get, "Coins")
-        if ok and type(v) == "number" then return v end
-    end
+    local ok, v = pcall(function() return CurrencyCmds.Get("Coins") end)
+    if ok and type(v) == "number" then return v end
     return readSaveNum({"Coins"}) or 0
 end
 
 local function getGems()
-    if CurrencyCmds then
-        local ok, v = pcall(CurrencyCmds.Get, "Diamonds")
-        if ok and type(v) == "number" then return v end
-    end
+    local ok, v = pcall(function() return CurrencyCmds.Get("Diamonds") end)
+    if ok and type(v) == "number" then return v end
     return readSaveNum({"Diamonds", "Gems"}) or 0
 end
 
 local function getRebirth()
-    if RebirthCmds then
-        local ok, v = pcall(RebirthCmds.Get)
-        if ok and type(v) == "number" then return v end
-    end
     return readSaveNum({"Rebirths", "Rebirth"}) or 0
 end
 
 local function getRank()
-    if RankCmds then
-        local ok, v = pcall(RankCmds.GetMaxRank)
-        if ok and type(v) == "number" then return v end
-    end
-    return readSaveNum({"Rank"}) or 1
+    local r = readSaveNum({"Rank"})
+    if r then return r end
+    local ok, v = pcall(function() return RankCmds.GetMaxRank() end)
+    if ok and type(v) == "number" then return v end
+    return 1
 end
 
 local function getStars()
@@ -233,7 +224,8 @@ end
 local function getStarsNeeded(rank)
     local out = nil
     pcall(function()
-        local Ranks = LibraryFolder and LibraryFolder:FindFirstChild("Directory") and LibraryFolder.Directory:FindFirstChild("Ranks")
+        local lf = ReplicatedStorage:FindFirstChild("Library")
+        local Ranks = lf and lf:FindFirstChild("Directory") and lf.Directory:FindFirstChild("Ranks")
         if Ranks then
             local ok, dir = pcall(require, Ranks)
             if ok and type(dir) == "table" then
@@ -302,18 +294,34 @@ local function getActivePotionIds()
 end
 
 
--- ================= PS99 HELPERS (from Akuma base, trimmed) =================
+-- ================= PS99 HELPERS (taken from akuma main, trimmed) =================
+local HAS_SUPER_COMPUTER = false
 local function checkSuperComputer()
     local hasSC = false
-    local d = getSave()
-    if d and ((d.Rebirths and d.Rebirths >= 4) or (d.UnlockedZones and (d.UnlockedZones["74 | Tech City"] or d.UnlockedZones["100 | Void"]))) then hasSC = true end
+    if SaveModule then
+        pcall(function()
+            local sd = SaveModule.Get()
+            if sd and ((sd.Rebirths and sd.Rebirths >= 4) or (sd.UnlockedZones and (sd.UnlockedZones["74 | Tech City"] or sd.UnlockedZones["100 | Void"]))) then
+                hasSC = true
+            end
+        end)
+    end
     return hasSC
 end
-local HAS_SUPER_COMPUTER = checkSuperComputer()
+HAS_SUPER_COMPUTER = checkSuperComputer()
+local function sc()
+    if not HAS_SUPER_COMPUTER then HAS_SUPER_COMPUTER = checkSuperComputer() end
+    return HAS_SUPER_COMPUTER
+end
+
+getgenv().IsMachineActionActive = false
+getgenv().IsDoingSpecificQuest = false
+getgenv().DoingLegendaryQuest = false
+getgenv().LegendaryEggOffset = getgenv().LegendaryEggOffset or 1
 
 local ZoneDict, ZoneNameByNum = {}, {}
 pcall(function()
-    local zDir = RS:FindFirstChild("__DIRECTORY") and RS.__DIRECTORY:FindFirstChild("Zones")
+    local zDir = ReplicatedStorage:FindFirstChild("__DIRECTORY") and ReplicatedStorage.__DIRECTORY:FindFirstChild("Zones")
     if zDir then
         for _, mod in ipairs(zDir:GetDescendants()) do
             if mod:IsA("ModuleScript") then
@@ -331,13 +339,11 @@ local function getCurrentWorldBounds()
     return 1, 999
 end
 
-local ROMAN_MAP = {["i"] = 1, ["ii"] = 2, ["iii"] = 3, ["iv"] = 4, ["v"] = 5, ["vi"] = 6, ["vii"] = 7, ["viii"] = 8, ["ix"] = 9, ["x"] = 10}
-local function parseZip(zName)
+local function parseZoneNumber(zName, pId)
     local num = tonumber(string.match(zName, "^(%d+)"))
     if num then return num end
     local ln = string.lower(zName)
     if string.find(ln, "shop") or string.find(ln, "spawn") then
-        local pId = game.PlaceId
         if pId == 16498369169 then return 100 elseif pId == 17503543197 then return 200 elseif pId == 140403681187145 or pId == 17720827393 then return 240 else return 1 end
     end
     return ZoneDict[zName]
@@ -345,10 +351,10 @@ end
 
 local CachedZones = nil
 local function getAllZoneInstances()
-    if CachedZones then return CachedZones end
+    if CachedZones and #CachedZones > 0 then return CachedZones end
     local zones = {}
     for _, mn in ipairs({"Map", "Map2", "Map3", "Map4"}) do
-        local m = Workspace:FindFirstChild(mn)
+        local m = workspace:FindFirstChild(mn)
         if m then for _, z in ipairs(m:GetChildren()) do if not string.find(string.lower(z.Name), "vip") then table.insert(zones, z) end end end
     end
     CachedZones = zones; return zones
@@ -357,7 +363,7 @@ end
 local function getZoneInstanceByNumber(zNum)
     local fallback = nil
     for _, z in ipairs(getAllZoneInstances()) do
-        if parseZip(z.Name) == zNum then
+        if parseZoneNumber(z.Name, game.PlaceId) == zNum then
             if string.match(z.Name, "^(%d+)") then return z else fallback = z end
         end
     end
@@ -373,7 +379,7 @@ end
 local function getHighestUnlockedZoneNumAndInst()
     local maxNum = -1
     local minZ, maxZ = getCurrentWorldBounds()
-    local tm = player.PlayerGui:FindFirstChild("TeleportMap")
+    local tm = player.PlayerGui and player.PlayerGui:FindFirstChild("TeleportMap")
     if tm then
         for _, d in ipairs(tm:GetDescendants()) do
             if d.Name == "textHolder" then
@@ -385,28 +391,24 @@ local function getHighestUnlockedZoneNumAndInst()
             end
         end
     end
-    if maxNum == -1 then
-        local d = getSave()
-        if d and d.UnlockedZones then
-            for zn, _ in pairs(d.UnlockedZones) do local n = parseZip(zn) if n and n >= minZ and n <= maxZ and n > maxNum then maxNum = n end end
-        end
+    if maxNum == -1 and SaveModule then
+        pcall(function() local d = SaveModule.Get() if d and d.UnlockedZones then for zn, _ in pairs(d.UnlockedZones) do local n = parseZoneNumber(zn, game.PlaceId) if n and n >= minZ and n <= maxZ and n > maxNum then maxNum = n end end end end)
     end
     return maxNum, getZoneInstanceByNumber(maxNum)
 end
 
 local function isAreaUnlocked(req)
-    if HAS_SUPER_COMPUTER then return true end
-    local m = getHighestUnlockedZoneNumAndInst()
+    if sc() then return true end
+    local m, _ = getHighestUnlockedZoneNumAndInst()
     return m >= req
 end
 
 getgenv().EggNameToNumber = {}
 getgenv().EggNumberToName = {}
-local GLOBAL_EGG_DATA = {}
-local function loadEggData()
+local function getEggDataList()
     local edl = {}
     local pId = game.PlaceId
-    local eDir = RS:FindFirstChild("__DIRECTORY") and RS.__DIRECTORY:FindFirstChild("Eggs")
+    local eDir = ReplicatedStorage:FindFirstChild("__DIRECTORY") and ReplicatedStorage.__DIRECTORY:FindFirstChild("Eggs")
     if eDir then
         for _, mod in ipairs(eDir:GetDescendants()) do
             if mod:IsA("ModuleScript") then
@@ -423,14 +425,13 @@ local function loadEggData()
             end
         end
     end
-    table.sort(edl, function(a, b) return a.num < b.num end)
-    GLOBAL_EGG_DATA = edl
+    table.sort(edl, function(a, b) return a.num < b.num end); return edl
 end
-pcall(loadEggData)
+local GLOBAL_EGG_DATA = getEggDataList()
 
 local function getPetsFromEgg(eggName)
     local pets = {}
-    local eggsDir = RS:FindFirstChild("__DIRECTORY") and RS.__DIRECTORY:FindFirstChild("Eggs")
+    local eggsDir = ReplicatedStorage:FindFirstChild("__DIRECTORY") and ReplicatedStorage.__DIRECTORY:FindFirstChild("Eggs")
     if eggsDir and eggName then
         for _, mod in ipairs(eggsDir:GetDescendants()) do
             local cleanName = string.match(mod.Name, "|%s*(.+)") or mod.Name
@@ -440,8 +441,11 @@ local function getPetsFromEgg(eggName)
                     local target = d.pets or d.Pets or d.drops or d.Drops or d.items or d.Items or d.rewards
                     if target and type(target) == "table" then
                         for _, p in pairs(target) do
-                            if type(p) == "table" and (p[1] or p.id or p.name) then pets[tostring(p[1] or p.id or p.name)] = true
-                            elseif type(p) == "string" then pets[p] = true end
+                            if type(p) == "table" and (p[1] or p.id or p.name) then
+                                pets[tostring(p[1] or p.id or p.name)] = true
+                            elseif type(p) == "string" then
+                                pets[p] = true
+                            end
                         end
                     end
                 end
@@ -452,38 +456,47 @@ local function getPetsFromEgg(eggName)
     return pets
 end
 
-local function getLiveUID(iName, tNum, cat, minAmt)
-    local d = getSave()
-    if d and d.Inventory and d.Inventory[cat] then
-        for u, dt in pairs(d.Inventory[cat]) do
-            if tostring(dt.id) == iName and (tonumber(dt.tn) or 1) == tonumber(tNum) and (tonumber(dt._am) or 1) >= (minAmt or 1) then return u end
+local function getOrderedConsumablePotionUID(targetTier)
+    local orderList = {"Coins", "Damage", "Diamonds", "Lucky Eggs", "Treasure Hunter"}
+    if SaveModule then
+        local success, data = pcall(function() return SaveModule.Get() end)
+        if success and data and data.Inventory and data.Inventory.Potion then
+            for _, name in ipairs(orderList) do
+                local fallbackUid, fallbackTier = nil, 999
+                for uid, item in pairs(data.Inventory.Potion) do
+                    if tostring(item.id) == name then
+                        local tier, amount = tonumber(item.tn) or 1, tonumber(item._am) or 1
+                        if targetTier then
+                            if tier == tonumber(targetTier) and amount >= 1 then return uid, name end
+                        else
+                            if tier < fallbackTier and amount >= 1 then fallbackTier = tier; fallbackUid = uid end
+                        end
+                    end
+                end
+                if not targetTier and fallbackUid then return fallbackUid, name end
+            end
         end
     end
+    return nil, nil
+end
+
+local function getLiveUID(iName, tNum, cat, minAmt)
+    if SaveModule then local s, d = pcall(SaveModule.Get); if s and d and d.Inventory and d.Inventory[cat] then for u, dt in pairs(d.Inventory[cat]) do if tostring(dt.id) == iName and (tonumber(dt.tn) or 1) == tonumber(tNum) and (tonumber(dt._am) or 1) >= (minAmt or 1) then return u end end end end
     return nil
 end
 
 local function getMiscItemUID(iName, avoidShiny)
-    local d = getSave()
-    if d and d.Inventory then
-        for _, c in ipairs({"Misc", "Lootbox", "Consumable", "Fruit", "Potion", "Pet"}) do
-            if d.Inventory[c] then
-                for u, dt in pairs(d.Inventory[c]) do
-                    if tostring(dt.id) == iName and not (avoidShiny and dt.sh) then return u end
-                end
-            end
-        end
-    end
+    if SaveModule then local s, d = pcall(SaveModule.Get); if s and d and d.Inventory then for _, c in ipairs({"Misc", "Lootbox", "Consumable", "Fruit"}) do if d.Inventory[c] then for u, dt in pairs(d.Inventory[c]) do if tostring(dt.id) == iName then if not (avoidShiny and dt.sh) then return u end end end end end end end
     return nil
 end
 
 local function findItemAny(iName)
-    -- returns uid, itemData, category
-    local d = getSave()
-    if d and d.Inventory then
-        for cat, inv in pairs(d.Inventory) do
-            if type(inv) == "table" then
-                for u, dt in pairs(inv) do
-                    if type(dt) == "table" and (tostring(dt.id) == iName) then return u, dt, cat end
+    local s, d = pcall(function() return SaveModule and SaveModule.Get() end)
+    if s and d and d.Inventory then
+        for _, c in ipairs({"Misc", "Lootbox", "Consumable", "Fruit", "Potion", "Enchant", "Pet"}) do
+            if d.Inventory[c] then
+                for u, dt in pairs(d.Inventory[c]) do
+                    if type(dt) == "table" and tostring(dt.id) == iName then return u, dt, c end
                 end
             end
         end
@@ -510,40 +523,53 @@ local function getZonePosition(zInst)
     if i then local sf = i:FindFirstChild("BREAKABLE_SPAWNS") if sf and sf:FindFirstChild("Main") then return sf.Main:GetPivot().Position end end
     local p = zInst:FindFirstChild("PERSISTENT")
     if p then local fp = p:FindFirstChildWhichIsA("BasePart", true) if fp then return fp.Position end end
-    local ap = zInst:FindFirstChildWhichIsA("BasePart", true)
-    if ap then return ap.Position end
+    local ap = zInst:FindFirstChildWhichIsA("BasePart", true); if ap then return ap.Position end
     return Vector3.new(0,0,0)
 end
 
 local function getCurrentAreaNumber()
-    local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-    if not hrp then return 0 end
-    local ray = Workspace:Raycast(hrp.Position, Vector3.new(0, -100, 0), (function() local p = RaycastParams.new(); p.FilterDescendantsInstances = {player.Character, Workspace:FindFirstChild("__THINGS")}; p.FilterType = Enum.RaycastFilterType.Exclude; return p end)())
-    if ray and ray.Instance then
-        local c = ray.Instance
-        while c and c ~= Workspace do
-            if c.Parent and string.match(string.lower(c.Parent.Name), "map") then local n = parseZip(c.Name) if n then return n end end
-            c = c.Parent
+    local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if not hrp then return 0 end
+    local okRay = pcall(function()
+        local rp = RaycastParams.new()
+        rp.FilterDescendantsInstances = {player.Character}
+        local things = workspace:FindFirstChild("__THINGS")
+        if things then rp.FilterDescendantsInstances = {player.Character, things} end
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        local ray = workspace:Raycast(hrp.Position, Vector3.new(0, -100, 0), rp)
+        if ray and ray.Instance then
+            local c = ray.Instance
+            while c and c ~= workspace do
+                if c.Parent and string.match(string.lower(c.Parent.Name), "map") then local n = parseZoneNumber(c.Name, game.PlaceId) if n then return n end end
+                c = c.Parent
+            end
         end
-    end
+    end)
     local md, an = math.huge, 0
-    for _, z in ipairs(getAllZoneInstances()) do local pos = getZonePosition(z); if pos ~= Vector3.new(0,0,0) then local dist = (hrp.Position - pos).Magnitude; if dist < md then md = dist; an = parseZip(z.Name) or 0 end end end
+    for _, z in ipairs(getAllZoneInstances()) do local pos = getZonePosition(z); if pos ~= Vector3.new(0,0,0) then local dist = (hrp.Position - pos).Magnitude; if dist < md then md = dist; an = parseZoneNumber(z.Name, game.PlaceId) or 0 end end end
     return an
+end
+
+local function getPlayerRank()
+    local r = 1; pcall(function() if SaveModule then local d = SaveModule.Get(); if d and d.Rank then r = d.Rank end end end); return r
 end
 
 local function getMaxHatchAmount()
     local a = 1
-    local d = getSave()
-    if d then a = d.EggHatchCount or ((d.EggSlotsPurchased or 0) + 1) end
-    return math.max(1, tonumber(a) or 1)
+    pcall(function()
+        if SaveModule then
+            local d = SaveModule.Get()
+            if d then
+                a = d.EggHatchCount or (d.EggSlotsPurchased or 0) + 1
+            end
+        end
+    end)
+    return a
 end
 
 local function getBestEggNameForPlayer()
-    local mZ = getHighestUnlockedZoneNumAndInst()
+    local mZ, _ = getHighestUnlockedZoneNumAndInst()
     if mZ == 100 then for i = #GLOBAL_EGG_DATA, 1, -1 do if GLOBAL_EGG_DATA[i].num == 113 then return GLOBAL_EGG_DATA[i].name end end end
-    local bN, mE = nil, 0
-    for _, e in ipairs(GLOBAL_EGG_DATA) do if e.zoneNum <= mZ and e.num > mE then mE = e.num; bN = e.name end end
-    return bN
+    local bN, mE = nil, 0; for _, e in ipairs(GLOBAL_EGG_DATA) do if e.zoneNum <= mZ and e.num > mE then mE = e.num; bN = e.name end end; return bN
 end
 
 local function stealthTeleport(zInst)
@@ -580,7 +606,7 @@ end
 
 local function teleportToEgg(eName)
     local n = getgenv().EggNameToNumber[eName]; if not n then return end
-    local cN = tostring(n) .. " - Egg Capsule"; local t = Workspace:FindFirstChild("__THINGS"); if not t then return end
+    local cN = tostring(n) .. " - Egg Capsule"; local t = workspace:FindFirstChild("__THINGS"); if not t then return end
     local pId, cap = game.PlaceId, nil
     if pId == 17503543197 then local ef = t:FindFirstChild("Eggs") if ef then cap = ef:FindFirstChild(cN, true) end end
     if not cap then local ze = t:FindFirstChild("ZoneEggs") if ze then cap = ze:FindFirstChild(cN, true) end end
@@ -589,15 +615,15 @@ local function teleportToEgg(eName)
     if cap and hrp then hrp.AssemblyLinearVelocity = Vector3.new(0,0,0); hrp.CFrame = cap:GetPivot() * CFrame.new(0, 4, 6) end
 end
 
-local function useSC()
+local function useSuperComputerWorld()
     local pId = game.PlaceId
-    return HAS_SUPER_COMPUTER and (pId == 16498369169 or pId == 17503543197 or pId == 140403681187145 or pId == 17720827393)
+    return sc() and (pId == 16498369169 or pId == 17503543197 or pId == 140403681187145 or pId == 17720827393)
 end
 
 local function safeMachineFire(mTab, rName, uid, amt)
     local r = Network:FindFirstChild(rName); if not r then return end
     local el = Network:FindFirstChild("EventLog_Once")
-    local uSC = useSC()
+    local uSC = useSuperComputerWorld()
     if el then pcall(function() el:FireServer("OpenTab", uSC and "SuperMachine" or mTab) end) task.wait(0.1) end
     pcall(function() r:InvokeServer(uid, amt) end)
     if el then task.wait(0.1) pcall(function() el:FireServer("CloseTab", uSC and "SuperMachine" or mTab) end) end
@@ -605,51 +631,58 @@ end
 
 local function performMachineAction(act, zNum, mName)
     local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if not hrp then return end
-    local pId = game.PlaceId; local uSC = useSC()
+    local pId = game.PlaceId; local uSC = useSuperComputerWorld()
     if uSC then if pId == 16498369169 then zNum = 100 elseif pId == 17503543197 then zNum = 200 elseif pId == 140403681187145 or pId == 17720827393 then zNum = 240 end; mName = "SuperMachine" end
-    getgenv().ArmyGG_MachineBusy = true; local o = hrp.CFrame; teleportToZoneNum(zNum); task.wait(0.5)
+    getgenv().IsMachineActionActive = true; local o = hrp.CFrame; teleportToZoneNum(zNum); task.wait(0.5)
     local appr = Network:FindFirstChild("Machines: Mark Approached"); if appr and mName then pcall(function() appr:FireServer(mName) end) end
-    pcall(act); task.wait(0.3); hrp.CFrame = o; getgenv().ArmyGG_MachineBusy = false
+    pcall(act); task.wait(0.3); hrp.CFrame = o; getgenv().IsMachineActionActive = false
 end
 
 local function getBulkUpgradableItems(category, requiredCrafts, targetTierNum)
     local results = {}
     local orderList = category == "Potion" and {"Coins", "Damage", "Diamonds", "Lucky Eggs", "Treasure Hunter", "Speed"} or {"Treasure Hunter", "Tap Power", "Strong Pets", "Speed", "Magnet", "Lucky Eggs", "Diamonds", "Criticals", "Coins"}
     local craftsRemaining = requiredCrafts
-    local d = getSave()
-    if not (d and d.Inventory and d.Inventory[category]) then return results end
-    if targetTierNum then
-        local targetInputTier = targetTierNum - 1
-        for _, name in ipairs(orderList) do
-            for uid, item in pairs(d.Inventory[category]) do
-                if tostring(item.id) == name and (tonumber(item.tn) or 1) == targetInputTier then
-                    local possible = math.floor((tonumber(item._am) or 1) / 5)
-                    if possible > 0 then
-                        local take = math.min(possible, craftsRemaining)
-                        table.insert(results, {uid = uid, name = name, crafts = take})
-                        craftsRemaining = craftsRemaining - take
-                        if craftsRemaining <= 0 then return results end
+
+    if SaveModule then
+        local success, data = pcall(function() return SaveModule.Get() end)
+        if success and data and data.Inventory and data.Inventory[category] then
+            if targetTierNum then
+                local targetInputTier = targetTierNum - 1
+                for _, name in ipairs(orderList) do
+                    for uid, item in pairs(data.Inventory[category]) do
+                        if tostring(item.id) == name and (tonumber(item.tn) or 1) == targetInputTier then
+                            local amount = tonumber(item._am) or 1
+                            local possibleCrafts = math.floor(amount / 5)
+                            if possibleCrafts > 0 then
+                                local craftsToTake = math.min(possibleCrafts, craftsRemaining)
+                                table.insert(results, {uid = uid, name = name, crafts = craftsToTake})
+                                craftsRemaining = craftsRemaining - craftsToTake
+                                if craftsRemaining <= 0 then return results end
+                            end
+                        end
                     end
                 end
-            end
-        end
-    else
-        for currentSearchTier = 1, 7 do
-            for _, name in ipairs(orderList) do
-                for uid, item in pairs(d.Inventory[category]) do
-                    if tostring(item.id) == name and (tonumber(item.tn) or 1) == currentSearchTier then
-                        local isMax = false
-                        if category == "Potion" and name == "Speed" and currentSearchTier >= 3 then isMax = true end
-                        if category == "Enchant" and name == "Magnet" and currentSearchTier >= 3 then isMax = true end
-                        if category == "Enchant" and name == "Speed" and currentSearchTier >= 5 then isMax = true end
-                        if currentSearchTier >= 8 then isMax = true end
-                        if not isMax then
-                            local possible = math.floor((tonumber(item._am) or 1) / 5)
-                            if possible > 0 then
-                                local take = math.min(possible, craftsRemaining)
-                                table.insert(results, {uid = uid, name = name, crafts = take})
-                                craftsRemaining = craftsRemaining - take
-                                if craftsRemaining <= 0 then return results end
+            else
+                for currentSearchTier = 1, 7 do
+                    for _, name in ipairs(orderList) do
+                        for uid, item in pairs(data.Inventory[category]) do
+                            if tostring(item.id) == name and (tonumber(item.tn) or 1) == currentSearchTier then
+                                local isMax = false
+                                if category == "Potion" and name == "Speed" and currentSearchTier >= 3 then isMax = true end
+                                if category == "Enchant" and name == "Magnet" and currentSearchTier >= 3 then isMax = true end
+                                if category == "Enchant" and name == "Speed" and currentSearchTier >= 5 then isMax = true end
+                                if currentSearchTier >= 8 then isMax = true end
+
+                                if not isMax then
+                                    local amount = tonumber(item._am) or 1
+                                    local possibleCrafts = math.floor(amount / 5)
+                                    if possibleCrafts > 0 then
+                                        local craftsToTake = math.min(possibleCrafts, craftsRemaining)
+                                        table.insert(results, {uid = uid, name = name, crafts = craftsToTake})
+                                        craftsRemaining = craftsRemaining - craftsToTake
+                                        if craftsRemaining <= 0 then return results end
+                                    end
+                                end
                             end
                         end
                     end
@@ -672,16 +705,24 @@ local function GetActiveRankQuests()
                 if not string.find(text, "rankup ready") then
                     local questFullText = ""
                     for _, desc in ipairs(item:GetDescendants()) do
-                        if desc:IsA("TextLabel") and desc.Text ~= "" then questFullText = questFullText .. " " .. string.lower(desc.Text) end
+                        if desc:IsA("TextLabel") and desc.Text ~= "" then
+                            questFullText = questFullText .. " " .. string.lower(desc.Text)
+                        end
                     end
-                    local prog, maxNum = 0, 1
+                    local prog = 0
+                    local maxNum = 1
                     local slash = string.char(47)
                     local pattern = "(%d+)%s*" .. slash .. "%s*(%d+)"
                     local pMatch, mMatch = string.match(questFullText, pattern)
-                    if pMatch and mMatch then prog = tonumber(pMatch); maxNum = tonumber(mMatch)
-                    else local n = string.match(text, "(%d+)"); maxNum = n and tonumber(n) or 1 end
+                    if pMatch and mMatch then
+                        prog = tonumber(pMatch)
+                        maxNum = tonumber(mMatch)
+                    else
+                        local n = string.match(text, "(%d+)")
+                        maxNum = n and tonumber(n) or 1
+                    end
                     local remaining = math.max(1, maxNum - prog)
-                    table.insert(quests, {txt = text, prog = prog, remaining = remaining, raw = titleLbl.Text})
+                    table.insert(quests, {txt = text, prog = prog, remaining = remaining, raw = titleLbl.Text, ignored = false})
                 end
             end
         end
@@ -691,21 +732,23 @@ end
 
 local function getEquippedEnchants()
     local equipped = {}
-    local d = getSave()
-    if d and d.EquippedEnchants then
-        for slotStr, uid in pairs(d.EquippedEnchants) do
-            local slotNum = tonumber(string.match(slotStr, "%d+"))
-            if slotNum then
-                local eName, eTier, isTls = "Unknown", 1, false
-                if d.Inventory and d.Inventory.Enchant and d.Inventory.Enchant[uid] then
-                    eName = tostring(d.Inventory.Enchant[uid].id)
-                    local tierRaw = tonumber(d.Inventory.Enchant[uid].tn)
-                    if tierRaw then eTier = tierRaw else eTier = 99; isTls = true end
+    pcall(function()
+        local data = SaveModule.Get()
+        if data and data.EquippedEnchants then
+            for slotStr, uid in pairs(data.EquippedEnchants) do
+                local slotNum = tonumber(string.match(slotStr, "%d+"))
+                if slotNum then
+                    local eName, eTier, isTls = "Unknown", 1, false
+                    if data.Inventory and data.Inventory.Enchant and data.Inventory.Enchant[uid] then
+                        eName = tostring(data.Inventory.Enchant[uid].id)
+                        local tierRaw = tonumber(data.Inventory.Enchant[uid].tn)
+                        if tierRaw then eTier = tierRaw else eTier = 99; isTls = true end
+                    end
+                    equipped[slotNum] = {name = eName, tier = eTier, uid = uid, isTierless = isTls}
                 end
-                equipped[slotNum] = {name = eName, tier = eTier, uid = uid, isTierless = isTls}
             end
         end
-    end
+    end)
     return equipped
 end
 
@@ -755,13 +798,13 @@ local function makeDrag(gui, handle)
     handle.InputChanged:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
     end)
-    UIS.InputChanged:Connect(function(input)
+    UserInputService.InputChanged:Connect(function(input)
         if input == dragInput and dragging then
             local delta = input.Position - dragStart
             gui.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
         end
     end)
-    UIS.InputEnded:Connect(function(input)
+    UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
     end)
 end
@@ -1018,7 +1061,7 @@ local function setGuiHidden(hidden)
 end
 HideBtn.MouseButton1Click:Connect(function() setGuiHidden(true) end)
 FloatBtn.MouseButton1Click:Connect(function() setGuiHidden(false) end)
-SettingsBtn.MouseButton1Click:Connect(function() Settings.Visible = not Settings.Visible end)
+SettingsBtn.MouseButton1Click:Connect(function() Settings.Visible = not Settings.Visible; refreshUI() end)
 SClose.MouseButton1Click:Connect(function() Settings.Visible = false end)
 
 
@@ -1029,6 +1072,13 @@ local totalRollsStart, hatchedStart = nil, nil
 local lastRolled = "-"
 local rollCountSession = 0
 local lastGemsRate = 0
+
+local function safe(where, fn, default)
+    local ok, res = pcall(fn)
+    if ok then return res end
+    dbg(where, res)
+    return default
+end
 
 local function scanPetName(...)
     local n = select("#", ...)
@@ -1050,7 +1100,7 @@ if RngEggCmds then
             if s and type(s.Connect) == "function" then
                 s:Connect(function(...)
                     local nm = scanPetName(...)
-                    if nm then lastRolled = nm; rollCountSession = rollCountSession + 1 end
+                    if nm then lastRolled = nm; rollCountSession = rollCountSession + 1; getgenv().ArmyGG_LastRolled = nm end
                 end)
             end
         end)
@@ -1068,12 +1118,8 @@ local function updateGemsRate(g)
 end
 
 local function getZoneDisplay()
-    local z = getCurrentAreaNumber()
+    local z = safe("zoneNum", getCurrentAreaNumber, 0)
     if z and z > 0 then return tostring(z) end
-    if MapCmds and type(MapCmds.GetCurrentZone) == "function" then
-        local ok, s = pcall(MapCmds.GetCurrentZone)
-        if ok and s then return tostring(s) end
-    end
     return "?"
 end
 
@@ -1109,40 +1155,43 @@ task.spawn(function()
         local interval = (Config.CPUSaver and hidden) and 1.5 or 0.5
         if tick() - lastStatRefresh >= interval then
             lastStatRefresh = tick()
-            pcall(function()
-                local coins = getCoins()
-                local gems = getGems()
-                local gpm = updateGemsRate(gems)
-                local rebirth = getRebirth()
-                local rank = getRank()
-                local stars = getStars()
-                local need = getStarsNeeded(rank)
-                local hatched = getHatchedEggs()
-                local rolls = getTotalRolls()
+            local coins = safe("stat.coins", getCoins, 0)
+            local gems = safe("stat.gems", getGems, 0)
+            local gpm = safe("stat.gpm", function() return updateGemsRate(gems) end, 0)
+            local rebirth = safe("stat.rebirth", getRebirth, 0)
+            local rank = safe("stat.rank", getRank, 1)
+            local stars = safe("stat.stars", getStars, 0)
+            local need = safe("stat.starsNeed", function() return getStarsNeeded(rank) end, nil)
+            local hatched = safe("stat.hatched", getHatchedEggs, 0)
+            local rolls = safe("stat.rolls", getTotalRolls, 0)
+            local dice = {0, 0, 0, 0}
+            pcall(function() dice = {getDiceCounts()} end)
+            local zone = getZoneDisplay()
+            local okFmt, errFmt = pcall(function()
                 if totalRollsStart == nil then totalRollsStart = rolls; rollCountSession = 0 end
                 if hatchedStart == nil then hatchedStart = hatched end
                 local sessionRolls = math.max(0, rolls - totalRollsStart) + rollCountSession
                 local sessionHatch = math.max(0, hatched - hatchedStart)
-                local l1, l2, m1, m2 = getDiceCounts()
                 local starsStr = need and (fmt(stars) .. "/" .. fmt(need)) or fmt(stars)
-                LblCoins.Text = string.format("Coins: %s | Gems: %s | Gems/Min: %s", fmt(coins), fmt(gems), fmt(gpm))
-                LblRank.Text = string.format("Rebirth: %s | Rank: %s | Stars: %s", tostring(rebirth), tostring(rank), starsStr)
-                LblHatch.Text = string.format("Hatched Eggs: %s (+%s)", fmt(hatched), fmt(sessionHatch))
-                LblRolls.Text = string.format("Rolls: Total: %s | Session: %s", fmt(rolls), fmt(sessionRolls))
-                LblZone.Text = string.format("Zone: %s | Dices: L1:%s|L2:%s|M1:%s|M2:%s", getZoneDisplay(), fmt(l1), fmt(l2), fmt(m1), fmt(m2))
-                LblRolled.Text = "Rolled: " .. tostring(lastRolled)
+                pcall(function() LblCoins.Text = string.format("Coins: %s | Gems: %s | Gems/Min: %s", fmt(coins), fmt(gems), fmt(gpm)) end)
+                pcall(function() LblRolls.Text = string.format("Rolls: Total: %s | Session: %s", fmt(rolls), fmt(sessionRolls)) end)
+                pcall(function() LblZone.Text = string.format("Zone: %s | Dices: L1:%s|L2:%s|M1:%s|M2:%s", tostring(zone), fmt(dice[1]), fmt(dice[2]), fmt(dice[3]), fmt(dice[4])) end)
+                pcall(function() LblRank.Text = string.format("Rebirth: %s | Rank: %s | Stars: %s", tostring(rebirth), tostring(rank), starsStr) end)
+                pcall(function() LblHatch.Text = string.format("Hatched Eggs: %s (+%s)", fmt(hatched), fmt(sessionHatch)) end)
+                pcall(function() LblRolled.Text = "Rolled: " .. tostring(getgenv().ArmyGG_LastRolled or lastRolled) end)
                 if Settings.Visible then refreshUI() end
             end)
+            if not okFmt then dbg("stat.fmt", errFmt) end
         end
     end
 end)
 
 -- rank up webhook watcher
 task.spawn(function()
-    local lastRank = getRank()
+    local lastRank = safe("wb.startRank", getRank, 1)
     while task.wait(2) do
         if not alive() then break end
-        local r = getRank()
+        local r = safe("wb.rank", getRank, nil)
         if type(r) == "number" then
             if lastRank and r > lastRank then webhookRank(r) end
             lastRank = r
@@ -1182,14 +1231,7 @@ task.spawn(function()
     end
 end)
 
--- ================= POPUP CLICKER (rankup / mastery / pick 2 pets) =================
-local function KaitunClicker()
-    pcall(function()
-        local center = HUD.AbsolutePosition + (HUD.AbsoluteSize * 0.5)
-        vim:SendMouseButtonEvent(center.X, center.Y, 0, true, game, 1); task.wait(0.05); vim:SendMouseButtonEvent(center.X, center.Y, 0, false, game, 1)
-    end)
-end
-
+-- ================= POPUP CLICKER (rankup / mastery / levelup / newperk) =================
 task.spawn(function()
     while task.wait(0.5) do
         if not alive() then break end
@@ -1198,7 +1240,7 @@ task.spawn(function()
                 if g:IsA("ScreenGui") and g.Enabled then
                     local n = string.lower(g.Name)
                     if string.find(n, "rankup") or string.find(n, "masteryperk") or string.find(n, "levelup") or string.find(n, "newperk") then
-                        local cam = Workspace.CurrentCamera
+                        local cam = workspace.CurrentCamera
                         if cam then
                             local cx = cam.ViewportSize.X * 0.5
                             local cy = cam.ViewportSize.Y * 0.5
@@ -1214,77 +1256,73 @@ task.spawn(function()
                 end
             end
         end)
-        -- "pick 2 pets" rank popup
-        pcall(function()
-            for _, gui in ipairs(player.PlayerGui:GetChildren()) do
-                if gui:IsA("ScreenGui") and gui.Enabled then
-                    local isS = false
-                    for _, d in ipairs(gui:GetDescendants()) do if d:IsA("TextLabel") and string.find(string.lower(d.Text), "pick 2 pets") then isS = true; break end end
-                    if isS then
-                        local pB, oB = {}, nil
-                        for _, d in ipairs(gui:GetDescendants()) do
-                            if d:IsA("GuiButton") and d.Visible and d.AbsoluteSize.X > 30 then
-                                local isO = false
-                                if d:IsA("TextButton") and string.find(string.lower(d.Text), "ok") then isO = true end
-                                for _, c in ipairs(d:GetDescendants()) do if c:IsA("TextLabel") and string.find(string.lower(c.Text), "ok") then isO = true; break end end
-                                if isO then oB = d else
-                                    local isC = false
-                                    if d:IsA("TextButton") and (string.lower(d.Text) == "x" or string.find(string.lower(d.Text), "close")) then isC = true end
-                                    if not isC then table.insert(pB, d) end
-                                end
-                            end
-                        end
-                        table.sort(pB, function(a, b) return a.AbsolutePosition.X < b.AbsolutePosition.X end)
-                        if #pB >= 2 then for i = 1, 2 do KaitunClicker(); task.wait(0.3) end end
-                        if oB then task.wait(0.5); KaitunClicker() end
-                        break
-                    end
-                end
-            end
-        end)
     end
 end)
 
--- ================= AUTO RANK LOOP =================
+-- ================= "PICK 2 PETS" RANK POPUP (like akuma KaitunMode) =================
+local function KaitunClicker()
+    pcall(function()
+        local center = HUD.AbsolutePosition + (HUD.AbsoluteSize * 0.5)
+        vim:SendMouseButtonEvent(center.X, center.Y, 0, true, game, 1); task.wait(0.05); vim:SendMouseButtonEvent(center.X, center.Y, 0, false, game, 1)
+    end)
+end
+
+task.spawn(function()
+    while task.wait(0.5) do
+        if not alive() then break end
+        if Config.AutoRank.Enable then
+            pcall(function()
+                for _, gui in ipairs(player.PlayerGui:GetChildren()) do
+                    if gui:IsA("ScreenGui") and gui.Enabled then
+                        local isS = false
+                        for _, d in ipairs(gui:GetDescendants()) do if d:IsA("TextLabel") and string.find(string.lower(d.Text), "pick 2 pets") then isS = true; break end end
+                        if isS then
+                            local pB, oB = {}, nil
+                            for _, d in ipairs(gui:GetDescendants()) do
+                                if d:IsA("GuiButton") and d.Visible and d.AbsoluteSize.X > 30 then
+                                    local isO = false
+                                    if d:IsA("TextButton") and string.find(string.lower(d.Text), "ok") then isO = true end
+                                    for _, c in ipairs(d:GetDescendants()) do if c:IsA("TextLabel") and string.find(string.lower(c.Text), "ok") then isO = true; break end end
+                                    if isO then oB = d else
+                                        local isC = false
+                                        if d:IsA("TextButton") and (string.lower(d.Text) == "x" or string.find(string.lower(d.Text), "close")) then isC = true end
+                                        if not isC then table.insert(pB, d) end
+                                    end
+                                end
+                            end
+                            table.sort(pB, function(a, b) return a.AbsolutePosition.X < b.AbsolutePosition.X end)
+                            if #pB >= 2 then for i = 1, 2 do KaitunClicker(); task.wait(0.3) end end
+                            if oB then task.wait(0.5); KaitunClicker() end
+                            break
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+-- ================= AUTO RANK LOOP (akuma logic) =================
 local lastRankClaim, lastItemUse = 0, 0
 local globalIgnoredQuests = {}
 local rankFruitList = {"Rainbow Fruit", "Watermelon", "Pineapple", "Orange", "Banana", "Apple"}
 local currentRankFruitIndex = 1
 local lastRankFruitProgress = -1
+local ROMAN_MAP = {["i"] = 1, ["ii"] = 2, ["iii"] = 3, ["iv"] = 4, ["v"] = 5, ["vi"] = 6, ["vii"] = 7, ["viii"] = 8, ["ix"] = 9, ["x"] = 10}
 
 local function fastRankSpeed()
-    return math.clamp(tonumber(Config.AutoRank.FastRank) or 5, 1, 10)
+    local fr = tonumber(Config.AutoRank.FastRank) or 5
+    if fr < 1 then fr = 1 elseif fr > 10 then fr = 10 end
+    return fr
 end
 local function rankTickWait()
-    return 0.55 - (fastRankSpeed() - 1) * 0.05
+    return math.max(0.25, 1.1 - (fastRankSpeed() - 1) * 0.095)
 end
 local function claimInterval()
-    return math.max(2.5, 17 - fastRankSpeed() * 1.4)
+    return math.max(4, 16 - fastRankSpeed())
 end
-
-local function getLiveUIDFromBest(cat, tNum)
-    local d = getSave()
-    if d and d.Inventory and d.Inventory[cat] then
-        for uid, item in pairs(d.Inventory[cat]) do
-            if (tonumber(item.tn) or 1) == tonumber(tNum) and (tonumber(item._am) or 1) >= 1 then return uid end
-        end
-    end
-    return nil
-end
-
-local function doPotionQuest(q, text)
-    local raw = string.match(text, "tier%s+([ivx%d]+)")
-    local tNum = tonumber(raw) or ROMAN_MAP[raw] or 1
-    local u = getLiveUIDFromBest("Potion", tNum)
-    if u then
-        for i = 1, q.remaining do
-            pcall(function() remote("Potions: Consume"):FireServer(u, 1) end)
-            task.wait(0.08)
-        end
-        lastItemUse = tick()
-        return true
-    end
-    return false
+local function itemCooldown()
+    return math.max(0.35, 1.3 - fastRankSpeed() * 0.08)
 end
 
 task.spawn(function()
@@ -1293,13 +1331,13 @@ task.spawn(function()
         if not Config.AutoRank.Enable then
             getgenv().ArmyGG_Status = "Auto Rank OFF"
         elseif not isAreaUnlocked(41) then
-            getgenv().ArmyGG_Status = "need area 41"
+            getgenv().ArmyGG_Status = "need area 41 (unlock or super computer)"
         else
-            pcall(function()
+            local okLoop, errLoop = pcall(function()
                 if tick() - lastRankClaim >= claimInterval() then
                     lastRankClaim = tick()
                     task.spawn(function()
-                        local e = remote("Ranks_ClaimReward")
+                        local e = Network:FindFirstChild("Ranks_ClaimReward")
                         if e then for i = 1, 99 do pcall(function() e:FireServer(i) end) task.wait(0.02) end end
                     end)
                 end
@@ -1307,31 +1345,31 @@ task.spawn(function()
                 local qs = GetActiveRankQuests()
                 local tq = nil
                 local function skip(raw) if raw then globalIgnoredQuests[raw] = tick() + 60 end end
-                local RQ = Config.RankQuests
+                local RankConfig = Config.RankQuests
+                local RQ = RankConfig
 
                 for _, q in ipairs(qs) do
                     if not (globalIgnoredQuests[q.raw] and tick() < globalIgnoredQuests[q.raw]) then
                         local text = q.txt
                         local matched = false
-                        local status = nil
 
                         -- 1. LEGENDARY
                         if RQ.Legendary and string.find(text, "legendary") then
-                            getgenv().DoingLegendaryQuest = true
-                            local be = getBestEggNameForPlayer()
+                            getgenv().DoingLegendaryQuest = true; local be = getBestEggNameForPlayer()
                             if be then
                                 local tE = be; local bI = 0
                                 for i, e in ipairs(GLOBAL_EGG_DATA) do if e.name == be then bI = i; break end end
                                 local off = getgenv().LegendaryEggOffset or 1
                                 tE = (bI > off) and GLOBAL_EGG_DATA[bI - off].name or GLOBAL_EGG_DATA[1].name
+
                                 local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
                                 local n = getgenv().EggNameToNumber[tE]; local cN = n and (tostring(n) .. " - Egg Capsule") or ""; local cap = nil
-                                local t = Workspace:FindFirstChild("__THINGS")
+                                local t = workspace:FindFirstChild("__THINGS")
                                 if t then local pId = game.PlaceId if pId == 17503543197 then cap = t:FindFirstChild("Eggs") and t.Eggs:FindFirstChild(cN, true) end if not cap then cap = t:FindFirstChild("ZoneEggs") and t.ZoneEggs:FindFirstChild(cN, true) end if not cap then cap = t:FindFirstChild("Eggs") and t.Eggs:FindFirstChild(cN, true) end end
-                                if hrp and cap and (hrp.Position - cap:GetPivot().Position).Magnitude > 50 then getgenv().ArmyGG_MachineBusy = true; teleportToEgg(tE); task.wait(0.5); getgenv().ArmyGG_MachineBusy = false end
-                                task.spawn(function() pcall(function() remote("Eggs_RequestPurchase"):InvokeServer(tE, getMaxHatchAmount()) end) end)
-                                task.wait(0.08)
-                                status = "Legendary: " .. tE
+                                if hrp and cap and (hrp.Position - cap:GetPivot().Position).Magnitude > 50 then getgenv().IsMachineActionActive = true; teleportToEgg(tE); task.wait(0.5); getgenv().IsMachineActionActive = false end
+
+                                task.spawn(function() pcall(function() Network:FindFirstChild("Eggs_RequestPurchase"):InvokeServer(tE, getMaxHatchAmount()) end) end)
+                                task.wait(0.1)
                             else skip(q.raw) end
                             matched = true
 
@@ -1339,221 +1377,154 @@ task.spawn(function()
                         elseif RQ.Hatch and string.find(text, "hatch") and not string.find(text, "legendary") then
                             local be = getBestEggNameForPlayer()
                             if be then
-                                if getCurrentAreaNumber() ~= getHighestUnlockedZoneNumAndInst() and not getgenv().DoingLegendaryQuest then getgenv().ArmyGG_MachineBusy = true; forceTeleportToBestZone(); task.wait(0.5); getgenv().ArmyGG_MachineBusy = false end
-                                task.spawn(function() pcall(function() remote("Eggs_RequestPurchase"):InvokeServer(be, getMaxHatchAmount()) end) end)
-                                task.wait(0.08)
-                                status = "Hatch: " .. be
+                                if getCurrentAreaNumber() ~= getHighestUnlockedZoneNumAndInst() and not getgenv().DoingLegendaryQuest then getgenv().IsMachineActionActive = true; forceTeleportToBestZone(); task.wait(0.5); getgenv().IsMachineActionActive = false end
+                                task.spawn(function() pcall(function() Network:FindFirstChild("Eggs_RequestPurchase"):InvokeServer(be, getMaxHatchAmount()) end) end)
+                                task.wait(0.1)
                             else skip(q.raw) end
                             matched = true
 
                         -- 3. DRINK POTION
                         elseif RQ.Potion and (string.find(text, "drink") or string.find(text, "use")) and string.find(text, "potion") then
-                            if tick() - lastItemUse >= 0.6 then
-                                if doPotionQuest(q, text) then status = "Potion quest" else skip(q.raw) end
+                            if tick() - lastItemUse >= itemCooldown() then
+                                local tNum = tonumber(string.match(text, "tier%s+([ivx%d]+)")) or ROMAN_MAP[string.match(text, "tier%s+([ivx%d]+)")] or 1
+                                local u = getOrderedConsumablePotionUID(tNum)
+                                if u then for i = 1, q.remaining do pcall(function() Network:FindFirstChild("Potions: Consume"):FireServer(u, 1) end); task.wait(0.1) end lastItemUse = tick(); skip(q.raw) else skip(q.raw) end
                             end
                             matched = true
 
                         -- 4. UNLOCK AREA
                         elseif RQ.Area and (string.find(text, "unlock") or string.find(text, "reach")) and string.find(text, "area") then
                             local ca = getCurrentAreaNumber()
-                            for _, z in ipairs(getAllZoneInstances()) do
-                                if tonumber(string.match(z.Name, "^(%d+)")) == ca + 1 then
-                                    local cl = string.match(z.Name, "%d+%s*|%s*(.+)") or z.Name
-                                    if cl then pcall(function() remote("Zones_RequestPurchase"):InvokeServer(cl) end); task.wait(0.5); forceTeleportToBestZone() end
-                                    break
-                                end
-                            end
-                            status = "Unlock area"
+                            for _, z in ipairs(getAllZoneInstances()) do if tonumber(string.match(z.Name, "^(%d+)")) == ca + 1 then local cl = string.match(z.Name, "%d+%s*|%s*(.+)") or z.Name if cl then pcall(function() Network:FindFirstChild("Zones_RequestPurchase"):InvokeServer(cl) end); task.wait(0.5); forceTeleportToBestZone() end break end end
                             matched = true
 
                         -- 5. UPGRADE POTION
                         elseif RQ.UpPotion and ((string.find(text, "potion") and string.find(text, "upgrade")) or (string.find(text, "collect") and string.find(text, "potion"))) and isAreaUnlocked(13) then
-                            local rawT = string.match(text, "tier%s+([ivx%d]+)")
-                            local r = getBulkUpgradableItems("Potion", q.remaining, tonumber(rawT) or ROMAN_MAP[rawT])
-                            if r and #r > 0 then
-                                getgenv().IsDoingSpecificQuest = true
-                                if useSC() then for _, rq in ipairs(r) do safeMachineFire("UpgradePotionsMachine", "UpgradePotionsMachine_Activate", rq.uid, rq.crafts); task.wait(0.15) end
-                                else performMachineAction(function() for _, rq in ipairs(r) do safeMachineFire("UpgradePotionsMachine", "UpgradePotionsMachine_Activate", rq.uid, rq.crafts); task.wait(0.15) end end, 13, "UpgradePotionsMachine") end
-                                getgenv().IsDoingSpecificQuest = false
-                                skip(q.raw)
-                                status = "Upgrade potions"
-                            else skip(q.raw) end
+                            local r = getBulkUpgradableItems("Potion", q.remaining, tonumber(string.match(text, "tier%s+([ivx%d]+)")) or ROMAN_MAP[string.match(text, "tier%s+([ivx%d]+)")])
+                            if r and #r > 0 then getgenv().IsDoingSpecificQuest = true; if useSuperComputerWorld() then for _, rq in ipairs(r) do safeMachineFire("UpgradePotionsMachine", "UpgradePotionsMachine_Activate", rq.uid, rq.crafts); task.wait(0.2) end else performMachineAction(function() for _, rq in ipairs(r) do safeMachineFire("UpgradePotionsMachine", "UpgradePotionsMachine_Activate", rq.uid, rq.crafts); task.wait(0.2) end end, 13, "UpgradePotionsMachine") end getgenv().IsDoingSpecificQuest = false; skip(q.raw) else skip(q.raw) end
                             matched = true
 
                         -- 6. UPGRADE ENCHANT
                         elseif RQ.UpEnchant and ((string.find(text, "enchant") and string.find(text, "upgrade")) or (string.find(text, "collect") and string.find(text, "enchant"))) and isAreaUnlocked(16) then
-                            local rawT = string.match(text, "tier%s+([ivx%d]+)")
-                            local r = getBulkUpgradableItems("Enchant", q.remaining, tonumber(rawT) or ROMAN_MAP[rawT])
-                            if r and #r > 0 then
-                                getgenv().IsDoingSpecificQuest = true
-                                if useSC() then for _, rq in ipairs(r) do safeMachineFire("UpgradeEnchantsMachine", "UpgradeEnchantsMachine_Activate", rq.uid, rq.crafts); task.wait(0.15) end
-                                else performMachineAction(function() for _, rq in ipairs(r) do safeMachineFire("UpgradeEnchantsMachine", "UpgradeEnchantsMachine_Activate", rq.uid, rq.crafts); task.wait(0.15) end end, 16, "UpgradeEnchantsMachine") end
-                                getgenv().IsDoingSpecificQuest = false
-                                skip(q.raw)
-                                status = "Upgrade enchants"
-                            else skip(q.raw) end
+                            local r = getBulkUpgradableItems("Enchant", q.remaining, tonumber(string.match(text, "tier%s+([ivx%d]+)")) or ROMAN_MAP[string.match(text, "tier%s+([ivx%d]+)")])
+                            if r and #r > 0 then getgenv().IsDoingSpecificQuest = true; if useSuperComputerWorld() then for _, rq in ipairs(r) do safeMachineFire("UpgradeEnchantsMachine", "UpgradeEnchantsMachine_Activate", rq.uid, rq.crafts); task.wait(0.2) end else performMachineAction(function() for _, rq in ipairs(r) do safeMachineFire("UpgradeEnchantsMachine", "UpgradeEnchantsMachine_Activate", rq.uid, rq.crafts); task.wait(0.2) end end, 16, "UpgradeEnchantsMachine") end getgenv().IsDoingSpecificQuest = false; skip(q.raw) else skip(q.raw) end
                             matched = true
 
                         -- 7. GOLDEN PETS
                         elseif RQ.Gold and string.find(text, "golden") and isAreaUnlocked(31) then
                             local be = getBestEggNameForPlayer(); local vP = be and getPetsFromEgg(be) or {}; local nP, tC = {}, 0
-                            local d = getSave()
-                            if d and d.Inventory and d.Inventory.Pet then
-                                for u, pd in pairs(d.Inventory.Pet) do
-                                    if not pd.l and not pd.locked and not pd.lk and (tonumber(pd.pt) or 0) == 0 then
-                                        local id = tostring(pd.id); local iM = false
-                                        for vp, _ in pairs(vP) do if id == vp or string.find(id, vp) or string.find(vp, id) then iM = true; break end end
-                                        if iM then local cr = math.floor((tonumber(pd._am) or 1) / 10); if cr > 0 then table.insert(nP, {uid = u, crafts = cr}); tC = tC + cr end end
-                                    end
-                                end
-                            end
+                            if SaveModule then pcall(function() for u, d in pairs(SaveModule.Get().Inventory.Pet) do if not d.l and not d.locked and not d.lk and (tonumber(d.pt) or 0) == 0 then local id = tostring(d.id); local iM = false; for vp, _ in pairs(vP) do if id == vp or string.find(id, vp) or string.find(vp, id) then iM = true; break end end if iM then local cr = math.floor((tonumber(d._am) or 1) / 10); if cr > 0 then table.insert(nP, {uid = u, crafts = cr}); tC = tC + cr end end end end end) end
                             if tC > 0 then
                                 local cQ, cR = {}, q.remaining; table.sort(nP, function(a, b) return a.crafts > b.crafts end)
                                 for _, it in ipairs(nP) do if cR > 0 then local tc = math.min(it.crafts, cR); table.insert(cQ, {uid = it.uid, amt = tc}); cR = cR - tc end end
-                                if #cQ > 0 then
-                                    getgenv().IsDoingSpecificQuest = true
-                                    if useSC() then for _, rq in ipairs(cQ) do safeMachineFire("GoldMachine", "GoldMachine_Activate", rq.uid, rq.amt); task.wait(0.15) end
-                                    else performMachineAction(function() for _, rq in ipairs(cQ) do safeMachineFire("GoldMachine", "GoldMachine_Activate", rq.uid, rq.amt); task.wait(0.15) end end, 31, "GoldMachine") end
-                                    getgenv().IsDoingSpecificQuest = false
-                                end
+                                if #cQ > 0 then getgenv().IsDoingSpecificQuest = true; if useSuperComputerWorld() then for _, rq in ipairs(cQ) do safeMachineFire("GoldMachine", "GoldMachine_Activate", rq.uid, rq.amt); task.wait(0.2) end else performMachineAction(function() for _, rq in ipairs(cQ) do safeMachineFire("GoldMachine", "GoldMachine_Activate", rq.uid, rq.amt); task.wait(0.2) end end, 31, "GoldMachine") end getgenv().IsDoingSpecificQuest = false end
                             end
-                            if tC < q.remaining and be then
-                                if getCurrentAreaNumber() ~= getHighestUnlockedZoneNumAndInst() then getgenv().ArmyGG_MachineBusy = true; forceTeleportToBestZone(); task.wait(0.5); getgenv().ArmyGG_MachineBusy = false end
-                                task.spawn(function() pcall(function() remote("Eggs_RequestPurchase"):InvokeServer(be, getMaxHatchAmount()) end) end)
-                                task.wait(0.08)
-                            end
-                            status = "Golden pets"
+                            if tC < q.remaining and be then if getCurrentAreaNumber() ~= getHighestUnlockedZoneNumAndInst() then getgenv().IsMachineActionActive = true; forceTeleportToBestZone(); task.wait(0.5); getgenv().IsMachineActionActive = false end task.spawn(function() pcall(function() Network:FindFirstChild("Eggs_RequestPurchase"):InvokeServer(be, getMaxHatchAmount()) end) end); task.wait(0.1) end
                             matched = true
 
                         -- 8. RAINBOW PETS
                         elseif RQ.Rainbow and string.find(text, "rainbow") and isAreaUnlocked(41) then
                             local be = getBestEggNameForPlayer(); local vP = be and getPetsFromEgg(be) or {}; local nP, gP, tC, tR = {}, {}, 0, 0
-                            local d = getSave()
-                            if d and d.Inventory and d.Inventory.Pet then
-                                for u, pd in pairs(d.Inventory.Pet) do
-                                    if not pd.l and not pd.locked and not pd.lk then
-                                        local pt = tonumber(pd.pt) or 0
-                                        if pt == 0 or pt == 1 then
-                                            local id = tostring(pd.id); local iM = false
-                                            for vp, _ in pairs(vP) do if id == vp or string.find(id, vp) or string.find(vp, id) then iM = true; break end end
-                                            if iM then
-                                                local cr = math.floor((tonumber(pd._am) or 1) / 10)
-                                                if cr > 0 then if pt == 0 then table.insert(nP, {uid = u, crafts = cr}); tC = tC + cr elseif pt == 1 then table.insert(gP, {uid = u, crafts = cr}); tR = tR + cr end end
-                                            end
-                                        end
-                                    end
-                                end
-                            end
-                            local uSC = useSC()
+                            if SaveModule then pcall(function() for u, d in pairs(SaveModule.Get().Inventory.Pet) do if not d.l and not d.locked and not d.lk then local pt = tonumber(d.pt) or 0 if pt == 0 or pt == 1 then local id = tostring(d.id); local iM = false; for vp, _ in pairs(vP) do if id == vp or string.find(id, vp) or string.find(vp, id) then iM = true; break end end if iM then local cr = math.floor((tonumber(d._am) or 1) / 10); if cr > 0 then if pt == 0 then table.insert(nP, {uid = u, crafts = cr}); tC = tC + cr elseif pt == 1 then table.insert(gP, {uid = u, crafts = cr}); tR = tR + cr end end end end end end end) end
+                            local uSC = useSuperComputerWorld()
                             if tR > 0 then
                                 local cQ, cR = {}, q.remaining; table.sort(gP, function(a, b) return a.crafts > b.crafts end)
                                 for _, it in ipairs(gP) do if cR > 0 then local tc = math.min(it.crafts, cR); table.insert(cQ, {uid = it.uid, amt = tc}); cR = cR - tc end end
-                                if #cQ > 0 then
-                                    getgenv().IsDoingSpecificQuest = true
-                                    if uSC then for _, rq in ipairs(cQ) do safeMachineFire("RainbowMachine", "RainbowMachine_Activate", rq.uid, rq.amt); task.wait(0.15) end
-                                    else performMachineAction(function() for _, rq in ipairs(cQ) do safeMachineFire("RainbowMachine", "RainbowMachine_Activate", rq.uid, rq.amt); task.wait(0.15) end end, 41, "RainbowMachine") end
-                                    getgenv().IsDoingSpecificQuest = false
-                                end
+                                if #cQ > 0 then getgenv().IsDoingSpecificQuest = true; if uSC then for _, rq in ipairs(cQ) do safeMachineFire("RainbowMachine", "RainbowMachine_Activate", rq.uid, rq.amt); task.wait(0.2) end else performMachineAction(function() for _, rq in ipairs(cQ) do safeMachineFire("RainbowMachine", "RainbowMachine_Activate", rq.uid, rq.amt); task.wait(0.2) end end, 41, "RainbowMachine") end getgenv().IsDoingSpecificQuest = false end
                             end
                             if tR < q.remaining then
                                 if tC > 0 then
                                     local mG = (q.remaining - tR) * 10; local cQ, cR = {}, mG; table.sort(nP, function(a, b) return a.crafts > b.crafts end)
                                     for _, it in ipairs(nP) do if cR > 0 then local tc = math.min(it.crafts, cR); table.insert(cQ, {uid = it.uid, amt = tc}); cR = cR - tc end end
-                                    if #cQ > 0 then
-                                        getgenv().IsDoingSpecificQuest = true
-                                        if uSC then for _, rq in ipairs(cQ) do safeMachineFire("GoldMachine", "GoldMachine_Activate", rq.uid, rq.amt); task.wait(0.15) end
-                                        else performMachineAction(function() for _, rq in ipairs(cQ) do safeMachineFire("GoldMachine", "GoldMachine_Activate", rq.uid, rq.amt); task.wait(0.15) end end, 31, "GoldMachine") end
-                                        getgenv().IsDoingSpecificQuest = false
-                                    end
+                                    if #cQ > 0 then getgenv().IsDoingSpecificQuest = true; if uSC then for _, rq in ipairs(cQ) do safeMachineFire("GoldMachine", "GoldMachine_Activate", rq.uid, rq.amt); task.wait(0.2) end else performMachineAction(function() for _, rq in ipairs(cQ) do safeMachineFire("GoldMachine", "GoldMachine_Activate", rq.uid, rq.amt); task.wait(0.2) end end, 31, "GoldMachine") end getgenv().IsDoingSpecificQuest = false end
                                 end
-                                if (tR * 10 + tC) < (q.remaining * 10) and be then
-                                    if getCurrentAreaNumber() ~= getHighestUnlockedZoneNumAndInst() then getgenv().ArmyGG_MachineBusy = true; forceTeleportToBestZone(); task.wait(0.5); getgenv().ArmyGG_MachineBusy = false end
-                                    task.spawn(function() pcall(function() remote("Eggs_RequestPurchase"):InvokeServer(be, getMaxHatchAmount()) end) end)
-                                    task.wait(0.08)
-                                end
+                                if (tR * 10 + tC) < (q.remaining * 10) and be then if getCurrentAreaNumber() ~= getHighestUnlockedZoneNumAndInst() then getgenv().IsMachineActionActive = true; forceTeleportToBestZone(); task.wait(0.5); getgenv().IsMachineActionActive = false end task.spawn(function() pcall(function() Network:FindFirstChild("Eggs_RequestPurchase"):InvokeServer(be, getMaxHatchAmount()) end) end); task.wait(0.1) end
                             end
-                            status = "Rainbow pets"
                             matched = true
 
                         -- 9. FLAG
                         elseif RQ.Flag and string.find(text, "flag") then
-                            if tick() - lastItemUse >= 0.5 then
+                            if tick() - lastItemUse >= itemCooldown() then
                                 local fL = {"Fortune Flag", "Strength Flag", "Magnet Flag", "Coins Flag", "Hasty Flag", "Diamonds Flag", "Rainbow Flag", "Shiny Flag"}
-                                local fn = false
-                                for _, f in ipairs(fL) do local u = getMiscItemUID(f, false); if u then pcall(function() remote("FlexibleFlags_Consume"):FireServer(f, u) end); lastItemUse = tick(); fn = true; break end end
-                                if not fn then skip(q.raw) else status = "Flag" end
+                                local fn = false; for _, f in ipairs(fL) do local u = getMiscItemUID(f, false); if u then pcall(function() Network:FindFirstChild("FlexibleFlags_Consume"):InvokeServer(f, u) end); lastItemUse = tick(); fn = true; break end end
+                                if not fn then skip(q.raw) end
                             end
                             matched = true
 
                         -- 10. FRUIT
                         elseif RQ.Fruit and string.find(text, "fruit") then
-                            if tick() - lastItemUse >= 0.5 then
+                            if tick() - lastItemUse >= itemCooldown() then
                                 if lastRankFruitProgress ~= -1 and q.prog == lastRankFruitProgress then currentRankFruitIndex = currentRankFruitIndex + 1; if currentRankFruitIndex > #rankFruitList then currentRankFruitIndex = 1 end end
-                                local fU = rankFruitList[currentRankFruitIndex]
-                                local u = getMiscItemUID(fU, false) or getMiscItemUID(fU == "Rainbow Fruit" and "Rainbow" or fU:gsub(" ", ""), false)
-                                if u then pcall(function() remote("Fruits: Consume"):FireServer(u, 1) end); lastItemUse = tick(); lastRankFruitProgress = q.prog; status = "Fruit: " .. fU else skip(q.raw) end
+                                local fU = rankFruitList[currentRankFruitIndex]; local u = getMiscItemUID(fU, false) or getMiscItemUID(fU=="Rainbow Fruit" and "Rainbow" or fU:gsub(" ",""), false)
+                                if u then pcall(function() Network:FindFirstChild("Fruits: Consume"):FireServer(u, 1) end); lastItemUse = tick(); lastRankFruitProgress = q.prog else skip(q.raw) end
                             end
                             matched = true
 
                         -- 11. COMET
                         elseif RQ.Comet and string.find(text, "comet") then
-                            if tick() - lastItemUse >= 0.5 then
+                            if tick() - lastItemUse >= itemCooldown() then
                                 local u = getMiscItemUID("Comet", false)
-                                if u then for i = 1, math.min(q.remaining, 20) do pcall(function() remote("Comet_Spawn"):InvokeServer(u) end); task.wait(0.08) end lastItemUse = tick(); status = "Comet" else skip(q.raw) end
+                                if u then for i = 1, q.remaining do pcall(function() Network:FindFirstChild("Comet_Spawn"):InvokeServer(u) end); task.wait(0.1) end lastItemUse = tick() else skip(q.raw) end
                             end
                             matched = true
 
                         -- 12. COIN JAR
                         elseif RQ.Jar and string.find(text, "coin") and string.find(text, "jar") then
-                            if tick() - lastItemUse >= 0.5 then
-                                local u = nil
-                                for _, i in ipairs({"Basic Coin Jar", "CoinJar", "Coin Jar", "Jar"}) do u = getMiscItemUID(i, false); if u then break end end
-                                if u then pcall(function() remote("CoinJar_Spawn"):InvokeServer(u) end); lastItemUse = tick(); status = "Coin jar" else skip(q.raw) end
+                            if tick() - lastItemUse >= itemCooldown() then
+                                local u = nil; for _, i in ipairs({"Basic Coin Jar", "CoinJar", "Coin Jar", "Jar"}) do u = getMiscItemUID(i, false); if u then break end end
+                                if u then pcall(function() Network:FindFirstChild("CoinJar_Spawn"):InvokeServer(u) end); lastItemUse = tick() else skip(q.raw) end
                             end
                             matched = true
 
                         -- 13. PINATA
                         elseif RQ.Pinata and string.find(text, "pinata") then
-                            if tick() - lastItemUse >= 0.5 then
-                                local u = nil
-                                for _, i in ipairs({"Mini Pinata", "MiniPinata"}) do u = getMiscItemUID(i, false); if u then break end end
-                                if u then pcall(function() remote("MiniPinata_Consume"):InvokeServer(u) end); lastItemUse = tick(); status = "Pinata" else skip(q.raw) end
+                            if tick() - lastItemUse >= itemCooldown() then
+                                local u = nil; for _, i in ipairs({"Mini Pinata", "MiniPinata"}) do u = getMiscItemUID(i, false); if u then break end end
+                                if u then pcall(function() Network:FindFirstChild("MiniPinata_Consume"):InvokeServer(u) end); lastItemUse = tick() else skip(q.raw) end
                             end
                             matched = true
 
                         -- 14. LUCKY BLOCK
                         elseif RQ.Lucky and string.find(text, "lucky") and string.find(text, "block") then
-                            if tick() - lastItemUse >= 0.5 then
-                                local u = nil
-                                for _, i in ipairs({"Mini Lucky Block", "MiniLuckyBlock"}) do u = getMiscItemUID(i, false); if u then break end end
-                                if u then pcall(function() remote("MiniLuckyBlock_Consume"):InvokeServer(u) end); lastItemUse = tick(); status = "Lucky block" else skip(q.raw) end
+                            if tick() - lastItemUse >= itemCooldown() then
+                                local u = nil; for _, i in ipairs({"Mini Lucky Block", "MiniLuckyBlock"}) do u = getMiscItemUID(i, false); if u then break end end
+                                if u then pcall(function() Network:FindFirstChild("MiniLuckyBlock_Consume"):InvokeServer(u) end); lastItemUse = tick() else skip(q.raw) end
                             end
                             matched = true
                         end
 
                         if matched then
                             tq = q
-                            getgenv().ArmyGG_Status = status or "working"
                             break
                         end
                     end
                 end
 
-                if not tq then
-                    getgenv().ArmyGG_Status = "no quest to do"
-                    if getgenv().DoingLegendaryQuest then
-                        getgenv().DoingLegendaryQuest = false
-                        getgenv().ArmyGG_MachineBusy = true
-                        forceTeleportToBestZone()
-                        task.wait(0.5)
-                        getgenv().ArmyGG_MachineBusy = false
-                    end
+                if tq then
+                    getgenv().ArmyGG_Status = "doing: " .. string.sub(tq.txt, 1, 42)
+                else
+                    getgenv().ArmyGG_Status = (#qs == 0) and "no active quests in GoalsSide" or "waiting / no quest matched"
+                end
+
+                if not tq and getgenv().DoingLegendaryQuest then
+                    getgenv().DoingLegendaryQuest = false
+                    getgenv().IsMachineActionActive = true
+                    forceTeleportToBestZone()
+                    task.wait(0.5)
+                    getgenv().IsMachineActionActive = false
                 end
             end)
+            if not okLoop then
+                dbg("rankloop", errLoop)
+                getgenv().ArmyGG_Status = "error: " .. tostring(errLoop):sub(1, 60)
+            end
         end
     end
 end)
 
+
+-- ================= EXTRAS (all pcall-guarded) =================
+local function getRank() return getPlayerRank() end
 
 -- ================= EXTRAS: ENCHANTS =================
 task.spawn(function()
@@ -1562,7 +1533,7 @@ task.spawn(function()
         local list = Config.Enchants
         if type(list) == "table" and #list > 0 then
             pcall(function()
-                local pRank, eq, ml = getRank(), getEquippedEnchants(), getEnchantMasteryLvl()
+                local pRank, eq, ml = getPlayerRank(), getEquippedEnchants(), getEnchantMasteryLvl()
                 local mt = ml and (ml >= 70 and 10 or (ml >= 60 and 9 or (ml >= 50 and 8 or 7))) or 99
                 local d = getSave(); if not d then return end
                 local evt = remote("Enchants_Equip"); local clear = remote("Enchants_ClearSlot")
@@ -1772,7 +1743,6 @@ local function discoverUpgrades()
     return out
 end
 
-local EventUpgradeCmds = req("EventUpgradeCmds") or req("UpgradeCmds")
 task.spawn(function()
     while task.wait(4) do
         if not alive() then break end
